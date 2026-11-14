@@ -97,17 +97,17 @@ causes problems
 for an agent to patch.</p>
 <p><em>Clean shutdown:</em> Firstly, <code>ghcid</code> should handle <code>SIGTERM</code>
 properly. <code>SIGTERM</code> is a common signal to send to a process to trigger
-it to shut down gracefully, but by default, Haskell does not install a
+it to shut down gracefully but, by default, Haskell does not install a
 signal handler for it. Consequently, <code>SIGTERM</code> will terminate <code>ghcid</code>
 without giving it the opportunity to remove its socket. For <code>SIGINT</code>,
 the signal that is normally sent on Ctrl-C, there is <a href="https://github.com/ghc/ghc/blob/13408a2b593d9c1831ea82faf2f5321d4b7215d8/libraries/ghc-internal/src/GHC/Internal/TopHandler.hs#L106-L140">a default signal
 handler that throws <code>UserInterrupt</code> to the main
 thread</a>.
-We can adjust our <code>ghcid</code> so that <code>SIGTERM</code> throws <code>UserInterrupt</code> to
-the main thread too. Secondly, dd a <code>ghcid-client --shutdown</code> flag to
-trigger shutdown. (Thirdly, an additional feature I haven’t yet
-implemented: <code>ghcid</code> should shut itself down if its socket is
-deleted.)</p>
+We can adjust our <code>ghcid</code> to install a signal handler for <code>SIGTERM</code>
+that throws <code>UserInterrupt</code> to the main thread too. Secondly, add a
+<code>ghcid-client --shutdown</code> flag to trigger shutdown. (Thirdly, an
+additional feature I haven’t yet implemented: <code>ghcid</code> should shut
+itself down if its socket is deleted.)</p>
 <p>If you vibe yourself a <code>ghcid</code> along these lines please share it as
 open source and publicise it!</p>
 <section id="footnotes" class="footnotes footnotes-end-of-document" role="doc-endnotes">
