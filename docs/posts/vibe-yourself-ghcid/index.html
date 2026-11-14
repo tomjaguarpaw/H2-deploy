@@ -86,11 +86,13 @@ exposed, for example, through <code>ghcid-client --add</code> and <code>--remove
 The benefit of this feature is that startup is quick and you can
 restrict <code>ghcid</code>’s attention to only the files that you care about,
 saving substantial memory in large projects.</p>
-<p><em>Deletion recovery:</em> standard <code>ghcid</code> has some strange behaviour
-around deleting files (for example
-<a href="https://github.com/ndmitchell/ghcid/issues/21">#21</a>) and re-adding
-previously deleted files. It seems like my agent was able to patch
-those issues.</p>
+<p><em>Synchronous operation</em>: Reload, add and remove requests must be run
+through <code>ghcid</code>’s normal processing to allow it to updated diagnostics
+and watched files before replying. It should not send any status
+updates asynchronously, i.e. not “opportunistically” or “unsolicited”.</p>
+<p><em>Deletion recovery:</em> After files or directories are deleted, <code>ghcid</code>
+can lose track of what to watch. My agent patched it to retain watches
+after failed loads and detect when deleted paths return.</p>
 <p><em>Completion-marker fix:</em> <code>ghcid</code> has a bug where using <code>-Werror</code>
 causes problems
 (<a href="https://github.com/ndmitchell/ghcid/issues/429">#429</a>). It’s easy
