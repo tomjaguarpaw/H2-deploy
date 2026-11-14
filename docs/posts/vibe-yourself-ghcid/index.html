@@ -65,8 +65,8 @@ time, and require only gentle oversight of the coding agent.</p>
 <h2 id="features">Features</h2>
 <p><em>Agent socket API:</em> Add a command line flag (for example <code>--agent</code>)
 that makes <code>ghcid</code> create a Unix socket<a href="#fn1" class="footnote-ref" id="fnref1" role="doc-noteref"><sup>1</sup></a> for communication.
-Incoming messages should be formatted in JSON. <code>ghcid</code> processes
-messages in the order they are received and replies in JSON.</p>
+Incoming messages should be formatted in JSON. <code>ghcid</code> should process
+messages in the order they are received and reply in JSON.</p>
 <p><em>Client script</em>: Add a client called <code>ghcid-client</code> which can be
 called with <code>--start</code> to launch <code>ghcid --agent</code>. Subsequently,
 <code>ghcid-client</code> can be used to send and receive messages on the socket
