@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<!--[if lt IE 7 ]><html class="ie ie6" lang="en"> <![endif]-->
+<!--[if IE 7 ]><html class="ie ie7" lang="en"> <![endif]-->
+<!--[if IE 8 ]><html class="ie ie8" lang="en"> <![endif]-->
+<!--[if (gte IE 9)|!(IE)]><!--><html lang="en"> <!--<![endif]-->
+<head>
+
+        <!-- Basic Page Needs
+================================================== -->
+        <meta charset="utf-8">
+  <title>Vibe yourself a better ghcid</title>
+        <meta name="description" content>
+        <meta name="author" content>
+
+        <!-- Fonts
+================================================== -->
+  <link href="https://fonts.googleapis.com/css2?family=Literata:ital,wght@0,400;0,600;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" type="text/css">
+
+        <!-- Mobile Specific Metas
+================================================== -->
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <!-- CSS
+================================================== -->
+  <link rel="stylesheet" href="../../css/combined.css">
+
+  <script type="text/javascript" async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.1/MathJax.js?config=TeX-AMS-MML_HTMLorMML">
+  </script>
+
+        <!--[if lt IE 9]>
+                <script src="http://html5shim.googlecode.com/svn/trunk/html5.js"></script>
+        <![endif]-->
+
+        <!-- Atom
+        ================================================== -->
+</head>
+<body class="site">
+
+        <!-- Primary Page Layout
+        ================================================== -->
+  <div class="container">
+  <header class="site-header">
+  <h1><a class="homelink" href="../../">The H2 Wiki</a></h1>
+  <hr />
+</header>
+<main class="post">
+  <h1 id="vibe-yourself-a-better-ghcid">Vibe yourself a better <code>ghcid</code></h1>
+<p class="byline">
+<a href="http://web.jaguarpaw.co.uk/~tom/contact/">Tom Ellis</a>, November 2026
+</p>
+<p><a href="https://github.com/ndmitchell/ghcid"><code>ghcid</code></a> is a tool for getting
+fast type checker feedback when writing Haskell programs. I vibe
+coded new features to <code>ghcid</code> which make it much better for use by a
+coding agent. I can’t share the code, unfortunately, because my
+workplace’s open source release process is too bureaucratic to make
+that worthwhile. I can, however, describe what those features are, in
+case any one else wants to vibe or hand code their own equivalent, and
+maybe share the result with us all!</p>
+<p>The features are to allow communication with <code>ghcid</code> via a socket and
+a client script (<code>ghcid-client</code>), to be able to add and remove files
+from consideration, to patch <code>ghcid</code> bugs around creating and deleting
+files, and to terminate gracefully.</p>
+<p>Vibe coding the new features will take perhaps an hour of wall clock
+time, and require only gentle oversight of the coding agent.</p>
+<h2 id="features">Features</h2>
+<p><em>Agent socket API:</em> Add a command line flag (for example <code>--agent</code>)
+that makes <code>ghcid</code> create a Unix socket<a href="#fn1" class="footnote-ref" id="fnref1" role="doc-noteref"><sup>1</sup></a> for communication.
+Incoming messages should be formatted in JSON. <code>ghcid</code> processes
+messages in the order they are received and replies in JSON.</p>
+<p><em>Client script</em>: Add a client called <code>ghcid-client</code> which can be
+called with <code>--start</code> to launch <code>ghcid --agent</code>. Subsequently,
+<code>ghcid-client</code> can be used to send and receive messages on the socket
+to invoke <code>ghcid</code> functionality. This functionality is exposed to
+users (including agents) through <code>ghcid-check</code> command line flags (see
+below for details of these new features and flags). <code>ghcid-client</code>
+could be a shell script written using <code>socat</code> (for socket interaction)
+and <code>jq</code> (for composing and parsing JSON messages), or could be written
+in Haskell using a socket library and JSON library.</p>
+<p><em>Reload trigger</em>: Add a socket command that causes <code>ghcid</code> to reload
+its source files, type check them and return the type checker output
+over the socket. This can be exposed through <code>ghcid-client --reload</code>.</p>
+<p><em>Add and remove files at run time:</em> <code>ghcid --agent</code> starts up with no
+files loaded, and files can be added to and removed from <code>ghcid</code>’s
+working set by sending socket commands. Those socket commands can be
+exposed, for example, through <code>ghcid-client --add</code> and <code>--remove</code>.
+The benefit of this feature is that startup is quick and you can
+restrict <code>ghcid</code>’s attention to only the files that you care about,
+saving substantial memory in large projects.</p>
+<p><em>Deletion recovery:</em> standard <code>ghcid</code> has some strange behaviour
+around deleting files (for example
+<a href="https://github.com/ndmitchell/ghcid/issues/21">#21</a>) and re-adding
+previously deleted files. It seems like my agent was able to patch
+those issues.</p>
+<p><em>Completion-marker fix:</em> <code>ghcid</code> has a bug where using <code>-Werror</code>
+causes problems
+(<a href="https://github.com/ndmitchell/ghcid/issues/429">#429</a>). It’s easy
+for an agent to patch.</p>
+<p><em>Clean shutdown:</em> Firstly, <code>ghcid</code> should handle <code>SIGTERM</code>
+properly. <code>SIGTERM</code> is a common signal to send to a process to trigger
+it to shut down gracefully, but by default, Haskell does not install a
+signal handler for it. Consequently, <code>SIGTERM</code> will terminate <code>ghcid</code>
+without giving it the opportunity to remove its socket. For <code>SIGINT</code>,
+the signal that is normally sent on Ctrl-C, there is <a href="https://github.com/ghc/ghc/blob/13408a2b593d9c1831ea82faf2f5321d4b7215d8/libraries/ghc-internal/src/GHC/Internal/TopHandler.hs#L106-L140">a default signal
+handler that throws <code>UserInterrupt</code> to the main
+thread</a>.
+We can adjust our <code>ghcid</code> so that <code>SIGTERM</code> throws <code>UserInterrupt</code> to
+the main thread too. Secondly, dd a <code>ghcid-client --shutdown</code> flag to
+trigger shutdown. (Thirdly, an additional feature I haven’t yet
+implemented: <code>ghcid</code> should shut itself down if its socket is
+deleted.)</p>
+<p>If you vibe yourself a <code>ghcid</code> along these lines please share it as
+open source and publicise it!</p>
+<section id="footnotes" class="footnotes footnotes-end-of-document" role="doc-endnotes">
+<hr />
+<ol>
+<li id="fn1"><p>And maybe on Windows it could create a named pipe?<a href="#fnref1" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
+</ol>
+</section>
+</main>
+
+  </div>
+
+<!-- End Document
+================================================== -->
+</body>
+</html>
